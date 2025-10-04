@@ -1,0 +1,64 @@
+// ---------- PINS ----------
+const int PIN_STEP = 2;
+const int PIN_DIR  = 3;
+const int PIN_EN   = 8;
+const int PIN_BTN  = 4;
+
+// ---------- PARAMS ----------
+const int STEPS_PER_REV = 200 * 16; // 3200 avec micro-pas x16
+const int STEPS_PER_DEG = STEPS_PER_REV / 360; // 3200/360 ≈ 8 pas/°
+const int PULSE_US = 500; // vitesse (plus petit = plus rapide)
+
+bool running = false;
+int angleDeg = 0;
+
+void oneDegreeStep() {
+  // avance d'environ 1°
+  for (int i = 0; i < STEPS_PER_DEG; i++) {
+    digitalWrite(PIN_STEP, HIGH);
+    delayMicroseconds(PULSE_US);
+    digitalWrite(PIN_STEP, LOW);
+    delayMicroseconds(PULSE_US);
+  }
+}
+
+void setup() {
+  pinMode(PIN_STEP, OUTPUT);
+  pinMode(PIN_DIR, OUTPUT);
+  pinMode(PIN_EN, OUTPUT);
+  pinMode(PIN_BTN, INPUT_PULLUP);
+
+  digitalWrite(PIN_EN, LOW);   // driver ON
+  digitalWrite(PIN_DIR, HIGH); // sens (inverse si nécessaire)
+
+  Serial.begin(115200);
+  Serial.println("READY_TO_START");
+}
+
+void loop() {
+  // appui bouton -> démarrer un tour
+  if (!running && digitalRead(PIN_BTN) == LOW) {
+    delay(20); // anti-rebond simple
+    if (digitalRead(PIN_BTN) == LOW) {
+      running = true;
+      angleDeg = 0;
+      Serial.println("START");
+      while (digitalRead(PIN_BTN) == LOW) { /*attend relâchement*/ }
+      delay(20);
+    }
+  }
+
+  if (running) {
+    oneDegreeStep();           // +1°
+    angleDeg += 1;
+    Serial.print("ANGLE ");
+    Serial.println(angleDeg);  // le PC verra "ANGLE 1", "ANGLE 2", ..., "ANGLE 360"
+
+    if (angleDeg >= 360) {
+      running = false;
+      Serial.println("DONE");
+      // option: couper le driver pour arrêter le couple/chauffe
+      digitalWrite(PIN_EN, HIGH); // driver OFF (facultatif)
+    }
+  }
+}
