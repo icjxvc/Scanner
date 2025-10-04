@@ -1,0 +1,38 @@
+// g++ capture.cpp -o capture `pkg-config --cflags --libs opencv4`
+// Adapte la classe SerialPort à ton OS (COMx sur Windows, /dev/ttyACM0 sur Linux)
+#include <opencv2/opencv.hpp>
+#include <filesystem>
+#include <iostream>
+#include <regex>
+
+#include "SerialPort.hpp" // à toi de fournir une petite implémentation
+
+int main() {
+    SerialPort sp("/dev/ttyACM0", 115200); // ex: "COM5" sur Windows
+    cv::VideoCapture cap(0);
+    if(!cap.isOpened()){ std::cerr<<"Caméra introuvable\n"; return 1; }
+    std::filesystem::create_directories("imgs");
+
+    std::regex rx("^ANGLE\\s+(\\d+)$");
+    std::string line;
+
+    while (true) {
+        line = sp.readLine(); // lit une ligne envoyée par l'Arduino
+        if (line == "DONE") break;
+
+        std::smatch m;
+        if (std::regex_match(line, m, rx)) {
+            int angle = std::stoi(m[1].str());
+            cv::Mat frame; cap >> frame;
+            if (frame.empty()) { std::cerr<<"Frame vide\n"; continue; }
+
+            char name[64];
+            std::snprintf(name, sizeof(name), "imgs/img_%03d.png", angle);
+            cv::imwrite(name, frame);
+            std::cout << "Saved " << name << "\n";
+        }
+    }
+
+    std::cout << "Terminé (360° atteints).\n";
+    return 0;
+}
